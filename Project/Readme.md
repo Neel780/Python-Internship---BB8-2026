@@ -28,7 +28,7 @@
 - https://docs.streamlit.io/develop/api-reference/charts/st.plotly_chart
 
 - Project overview using gemini
-- https://docs.streamlit.io/develop/api-reference/charts/st.plotly_chart
+- https://share.gemini.google/ftApYLlRJBkJ
 
 ## Technical Improvements
 - Prevent full-page reloads with @st.fragment and @st.cache_data
