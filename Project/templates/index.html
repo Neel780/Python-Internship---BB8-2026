@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CSV Dashboard — Data Explorer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <!-- Top Navigation Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2"/>
+            <path d="M3 9h18"/>
+            <path d="M9 21V9"/>
+          </svg>
+        </div>
+        <span class="brand-name">CSV Dashboard</span>
+        <span class="brand-sep">/</span>
+        <span class="brand-sub">Python &amp; Pandas Explorer</span>
+      </div>
+
+      <div id="activeFilePill" class="file-pill hidden">
+        <span class="status-dot"></span>
+        <span id="activeFileName" class="mono">dataset.csv</span>
+        <span id="activeFileMeta" class="file-meta"></span>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <div id="modeToggleGroup" class="segmented hidden" title="Switch between Guided Dashboard and Query Mode">
+        <button class="seg-btn active" data-mode="guided">Guided</button>
+        <button class="seg-btn" data-mode="query">Query</button>
+      </div>
+      <button id="btnExportCsv" class="btn btn-secondary hidden" title="Download Filtered & Cleaned CSV">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Export CSV
+      </button>
+      <button id="btnExportReport" class="btn btn-primary hidden" title="Export Executive Summary HTML Report">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        Export Report
+      </button>
+      <button id="btnNewUpload" class="btn btn-ghost hidden">New File</button>
+      <button id="btnTheme" class="btn-icon" title="Switch Theme" aria-label="Toggle color theme">
+        <svg id="themeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- START / UPLOAD WORKBENCH -->
+  <main id="landingView" class="landing">
+    <div class="landing-grid">
+      <!-- Left Column: Upload & Sample Picker -->
+      <div class="landing-main">
+        <div class="section-eyebrow">Project A &middot; Local Data Workbench</div>
+        <h1 class="page-title">Upload a CSV to inspect, clean, and visualize.</h1>
+        <p class="page-desc">
+          Files are processed in memory by Flask &amp; pandas. Your original CSV is strictly read-only and never modified on disk.
+        </p>
+
+        <div id="dropZone" class="drop-zone">
+          <input type="file" id="csvFileInput" accept=".csv,.tsv,.txt" hidden />
+          <div class="drop-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+          </div>
+          <div class="drop-title">Drop a <code>.csv</code>, <code>.tsv</code>, or <code>.txt</code> file here</div>
+          <div class="drop-sub">
+            or <button type="button" id="btnBrowse" class="link-btn">choose from computer</button> &middot; up to 25 MB
+          </div>
+
+          <div class="parse-bar">
+            <label class="inline-field">
+              <span>Encoding</span>
+              <select id="encodingSelect">
+                <option value="auto" selected>Auto-detect</option>
+                <option value="utf-8-sig">UTF-8</option>
+                <option value="cp1252">Windows-1252</option>
+                <option value="latin-1">Latin-1</option>
+              </select>
+            </label>
+            <label class="inline-field">
+              <span>Delimiter</span>
+              <select id="delimiterSelect">
+                <option value="auto" selected>Auto-detect</option>
+                <option value=",">Comma (,)</option>
+                <option value=";">Semicolon (;)</option>
+                <option value="\t">Tab (\t)</option>
+                <option value="|">Pipe (|)</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div id="uploadError" class="alert alert-error hidden"></div>
+
+        <div class="samples-block">
+          <div class="samples-heading">Sample Datasets</div>
+          <div id="sampleCards" class="sample-list"></div>
+        </div>
+      </div>
+
+      <!-- Right Column: Pipeline & Policy Reference Card -->
+      <aside class="landing-side">
+        <div class="spec-card">
+          <div class="spec-header">Processing Pipeline</div>
+          <ol class="spec-steps">
+            <li>
+              <strong>Encoding &amp; Type Detection</strong>
+              <span>Auto-sniffs delimiter, charset, numeric, date, and categorical columns.</span>
+            </li>
+            <li>
+              <strong>3-Tier Null Handling</strong>
+              <span>1–3 nulls (&lt;5%) kept as null; moderate nulls auto-imputed (mean/median/mode); &gt;50% flagged without guessing.</span>
+            </li>
+            <li>
+              <strong>Interactive Filtering &amp; Drill-Down</strong>
+              <span>Filter by category, range, date, pandas query expressions, or by clicking chart bars.</span>
+            </li>
+            <li>
+              <strong>Exportable Outputs</strong>
+              <span>Download cleaned CSV subsets, chart PNGs, or a printable HTML summary report.</span>
+            </li>
+          </ol>
+
+          <div class="spec-footer">
+            <span>Stack: Flask &middot; Pandas &middot; NumPy &middot; Plotly.js</span>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- WORKSPACE DASHBOARD -->
+  <div id="workspaceView" class="workspace hidden">
+    <!-- Left Filter Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <h3>Filters</h3>
+        <button id="btnResetFilters" class="link-btn small">Reset</button>
+      </div>
+      <div id="drilldownPill" class="drilldown-pill hidden">
+        <span id="drilldownText"></span>
+        <button id="btnClearDrilldown" title="Clear drill-down">&times;</button>
+      </div>
+      <div id="filtersContainer" class="filters-container"></div>
+    </aside>
+
+    <!-- Main Dashboard Content -->
+    <section class="main-panel">
+      <!-- Auto-Clean Notification Banner -->
+      <div id="cleaningBanner" class="cleaning-banner hidden">
+        <div class="banner-text">
+          <span class="tag tag-info">Null Policy</span>
+          <span id="cleaningBannerMsg"></span>
+        </div>
+        <button id="btnOpenSandbox" class="btn btn-sm btn-secondary">Edit in Sandbox</button>
+      </div>
+
+      <!-- Query Mode Bar -->
+      <div id="queryBar" class="query-bar hidden">
+        <div class="query-input-wrap">
+          <span class="query-prefix">df.query</span>
+          <input type="text" id="queryInput" placeholder='Revenue > 1000 and Category == "Electronics"' />
+          <button id="btnRunQuery" class="btn btn-primary btn-sm">Apply</button>
+          <button id="btnClearQuery" class="btn btn-ghost btn-sm">Clear</button>
+        </div>
+        <div id="queryError" class="query-error hidden"></div>
+      </div>
+
+      <!-- KPI Cards Row -->
+      <div class="kpi-header">
+        <div class="kpi-title">Summary Metrics <span class="muted">(active vs. full dataset)</span></div>
+        <label class="metric-picker">
+          <span>Metric</span>
+          <select id="kpiMetricSelect"></select>
+        </label>
+      </div>
+      <div id="kpiGrid" class="kpi-grid"></div>
+
+      <!-- Workspace Navigation Tabs -->
+      <nav class="tabs">
+        <button class="tab-btn active" data-tab="explorer">Charts &amp; Insights</button>
+        <button class="tab-btn" data-tab="sandbox">Data Quality &amp; Cleaning <span id="gradePill" class="pill-grade">A</span></button>
+        <button class="tab-btn" data-tab="correlations">Correlations</button>
+        <button class="tab-btn" data-tab="table">Data Table <span id="rowBadge" class="pill-count">0</span></button>
+      </nav>
+
+      <!-- TAB 1: VISUAL EXPLORER -->
+      <div id="tab-explorer" class="tab-pane active">
+        <div class="rec-strip">
+          <div class="rec-header">
+            <span class="rec-title">Recommended Views</span>
+            <span class="muted small">Based on detected column types</span>
+          </div>
+          <div id="recCards" class="rec-cards"></div>
+        </div>
+
+        <div class="explorer-grid">
+          <div class="panel chart-panel">
+            <div class="chart-controls">
+              <label>
+                Chart Type
+                <select id="chartType">
+                  <option value="bar">Bar Chart</option>
+                  <option value="line">Line Chart</option>
+                  <option value="area">Area Chart</option>
+                  <option value="scatter">Scatter Plot</option>
+                  <option value="histogram">Histogram</option>
+                  <option value="box">Box Plot</option>
+                  <option value="pie">Donut Chart</option>
+                </select>
+              </label>
+              <label>
+                X-Axis / Group
+                <select id="chartX"></select>
+              </label>
+              <label>
+                Y-Axis / Value
+                <select id="chartY"></select>
+              </label>
+              <label>
+                Group By (Color)
+                <select id="chartColor"></select>
+              </label>
+              <label>
+                Aggregation
+                <select id="chartAgg">
+                  <option value="sum">Sum</option>
+                  <option value="mean">Average</option>
+                  <option value="median">Median</option>
+                  <option value="count">Count</option>
+                  <option value="min">Min</option>
+                  <option value="max">Max</option>
+                </select>
+              </label>
+              <button id="btnDownloadChart" class="btn btn-secondary btn-sm" title="Download Chart as PNG">Save PNG</button>
+            </div>
+
+            <div id="chartReasoning" class="chart-reasoning"></div>
+            <div id="chartError" class="alert alert-error hidden"></div>
+            <div id="plotlyChart" class="plotly-container"></div>
+          </div>
+
+          <div class="panel insights-panel">
+            <div class="panel-title">Key Findings <span class="tag">Rule-Based</span></div>
+            <div id="insightsList" class="insights-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: CLEANING SANDBOX & SCORECARD -->
+      <div id="tab-sandbox" class="tab-pane">
+        <div class="scorecard-grid">
+          <div class="panel score-hero">
+            <div class="score-ring" id="scoreRing">
+              <div class="score-val" id="scoreGrade">A</div>
+              <div class="score-sub mono" id="scoreNum">92/100</div>
+            </div>
+            <div class="score-details">
+              <h3>Data Quality Scorecard</h3>
+              <p class="muted small">Computed on an in-memory working copy. Original CSV remains unchanged.</p>
+              <div id="scoreStats" class="score-stats"></div>
+            </div>
+          </div>
+
+          <div class="panel policy-card">
+            <h4>3-Tier Null Handling Rules</h4>
+            <ul class="policy-list">
+              <li><span class="tier-dot low"></span><strong>Low (&le;3 nulls or &lt;5%):</strong> Kept as null to preserve raw accuracy.</li>
+              <li><span class="tier-dot moderate"></span><strong>Moderate (&gt;3 nulls, 5%–50%):</strong> Auto-filled with Mean/Median (numeric) or Mode (text).</li>
+              <li><span class="tier-dot high"></span><strong>High (&gt;50% missing):</strong> Kept as null and flagged to avoid distorted charts.</li>
+            </ul>
+            <label class="toggle-row">
+              <input type="checkbox" id="toggleDropDuplicates" />
+              <span>Drop exact duplicate rows (<strong id="dupCountLabel">0</strong> found)</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header-row">
+            <div>
+              <h3>Column Cleaning Overrides</h3>
+              <p class="muted small">Test different null-handling strategies per column without editing your source file.</p>
+            </div>
+            <button id="btnResetCleaning" class="btn btn-secondary btn-sm">Reset to Auto</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Column</th>
+                  <th>Type</th>
+                  <th>Raw Nulls</th>
+                  <th>Tier</th>
+                  <th>Strategy</th>
+                  <th>Fill Value</th>
+                  <th>Explanation</th>
+                </tr>
+              </thead>
+              <tbody id="cleaningTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: CORRELATIONS -->
+      <div id="tab-correlations" class="tab-pane">
+        <div class="corr-grid">
+          <div class="panel">
+            <div class="panel-title">Pearson Correlation Matrix</div>
+            <div id="corrHeatmap" class="plotly-container"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-title">Top Column Pairs</div>
+            <div id="corrPairs" class="corr-pairs"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: DATA PREVIEW -->
+      <div id="tab-table" class="tab-pane">
+        <div class="panel">
+          <div class="panel-header-row">
+            <div>
+              <h3>Active Dataset Preview <span class="muted small">(first 100 matching rows)</span></h3>
+            </div>
+            <input type="text" id="tableSearch" class="search-input" placeholder="Search visible rows..." />
+          </div>
+          <div class="table-wrap tall">
+            <table class="data-table" id="previewTable">
+              <thead id="previewThead"></thead>
+              <tbody id="previewTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Loading Overlay -->
+  <div id="loaderOverlay" class="loader-overlay hidden">
+    <div class="spinner"></div>
+    <span>Processing CSV...</span>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
