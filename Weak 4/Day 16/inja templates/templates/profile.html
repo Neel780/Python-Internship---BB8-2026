@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profile Dashboard</title>
+</head>
+<body>
+    <h1>Profile Dashboard: {{ name }}</h1>
+
+    {% if age >= 18 %}
+        <p style="color: green;">Eligible to Vote</p>
+    {% else %}
+        <p style="color: red;">Not Eligible to Vote</p>
+    {% endif %}
+
+    <h3>Top 3 Favorite Programming Languages:</h3>
+    <ul>
+        {% for lang in languages %}
+            <li>{{ lang }}</li>
+        {% endfor %}
+    </ul>
+</body>
+</html>
